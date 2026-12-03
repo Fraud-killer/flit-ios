@@ -10,7 +10,7 @@ In Xcode: File → Add Package Dependencies, and enter `https://github.com/Fraud
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Fraud-killer/flit-ios", from: "0.1.0"),
+    .package(url: "https://github.com/Fraud-killer/flit-ios", from: "0.2.0"),
 ],
 targets: [
     .target(name: "YourApp", dependencies: [.product(name: "Flit", package: "flit-ios")]),
@@ -44,6 +44,22 @@ Send the token to your own server with the request, and your server passes it on
 
 The key is your application's collection key, `collect_key` in the answer to signing up. It is safe to ship in an app; it authorises nothing. A token lasts 30 minutes.
 
+## Passkeys
+
+For applications with FLIT passkey step-ups set up (iOS 16+):
+
+```swift
+// Adding one: `options` from your server (POST .../passkeys/registrations)
+let credential = try await FlitPasskeys.register(options: options, anchor: view.window!)  // send to your server to finish
+// A step-up: the decision's challenge `session`
+let response = try await FlitPasskeys.assert(session: session, anchor: view.window!)      // send to your server to verify
+```
+
+Give the app the Associated Domains entitlement `webcredentials:<rp_id>`, and
+serve `/.well-known/apple-app-site-association` on your `rp_id` listing it.
+The app signs as `https://<rp_id>`, which must be in your policy's passkey
+`origins`. `FlitPasskeyError.cancelled` means the customer dismissed the prompt.
+
 ## What it sends
 
 Coarse values and hashes, and nothing that names the owner:
@@ -62,7 +78,27 @@ FLIT's name for the device is kept in the Keychain, so the device is recognised 
 
 ## What the integrity flags are worth
 
-They are your app's own observations. A real jailbroken phone or an emulator reports itself, which is most of what you will meet. A modified copy of your app can report whatever it likes. Treat them as evidence FLIT weighs with everything else, not as proof. Apple's App Attest is what proves a request came from your unmodified app, and this SDK does not use it yet.
+They are your app's own observations. A real jailbroken phone or an emulator reports itself, which is most of what you will meet. A modified copy of your app can report whatever it likes. Treat them as evidence FLIT weighs with everything else, not as proof. Proof is the next section.
+
+## Attestation
+
+Apple's App Attest proves a request came from your unmodified app on a genuine device.
+
+1. Add the **App Attest** capability to your app target in Xcode.
+2. Tell FLIT your team id and bundle ids (the console, or `attestation.ios` on the policy endpoint).
+3. Ask for it:
+
+```swift
+let visit = try await Flit.collect(key: "flit_pk_…", attest: true)
+```
+
+The first collection of an install creates a key in the Secure Enclave and has Apple attest it, which calls Apple once. Every collection after signs with that key. The SDK keeps the key's identifier in the Keychain, replaces a key that did not survive a reinstall, and attests again if FLIT has no record of it.
+
+It costs one extra request to FLIT per collection. It never fails a collection: on a Mac, in most app extensions, or with Apple out of reach, the visit is collected without a proof and FLIT records that.
+
+`visit.attestation` is what FLIT made of it: `"verified"`, `"failed"`, `"absent"` or `"unchecked"`. Use it for logs while setting up, and decide nothing on it in the app. A build run from Xcode is a *development* build, which FLIT accepts only if your application's settings say `"environment": "development"`.
+
+The checks behind this pass against attestations Apple really issued. This SDK's own attestation path has not yet run on a physical iPhone.
 
 ## Your server's `user_agent`
 
