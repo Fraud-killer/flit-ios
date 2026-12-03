@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: swift test
+      # The tests run on the Mac. The parts that only exist on a phone
+      # (UIKit, the vendor identifier, the screen) are compiled for one here.
+      - name: Compiles for an iPhone and for the simulator
+        run: |
+          xcrun -sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios13.0 -typecheck Sources/Flit/*.swift
+          xcrun -sdk iphonesimulator swiftc -swift-version 5 -target arm64-apple-ios13.0-simulator -typecheck Sources/Flit/*.swift
