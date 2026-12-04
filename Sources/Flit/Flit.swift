@@ -21,7 +21,7 @@
 import Foundation
 
 public enum Flit {
-    public static let version = "0.2.0"
+    public static let version = "0.3.0"
     public static let defaultEndpoint = URL(string: "https://api.agentflit.com/api/v1/collect")!
 
     /// Collect the device's signals and exchange them for a visit token.

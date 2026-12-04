@@ -10,7 +10,7 @@ In Xcode: File → Add Package Dependencies, and enter `https://github.com/Fraud
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Fraud-killer/flit-ios", from: "0.2.0"),
+    .package(url: "https://github.com/Fraud-killer/flit-ios", from: "0.3.0"),
 ],
 targets: [
     .target(name: "YourApp", dependencies: [.product(name: "Flit", package: "flit-ios")]),
@@ -59,6 +59,35 @@ Give the app the Associated Domains entitlement `webcredentials:<rp_id>`, and
 serve `/.well-known/apple-app-site-association` on your `rp_id` listing it.
 The app signs as `https://<rp_id>`, which must be in your policy's passkey
 `origins`. `FlitPasskeyError.cancelled` means the customer dismissed the prompt.
+
+## Liveness (beta)
+
+For applications using FLIT's built-in liveness check. Add the `FlitLiveness`
+library beside `Flit`: it holds the front camera, so an app that only
+collects signals never links it. Add `NSCameraUsageDescription` to the app's
+Info.plist.
+
+```swift
+import FlitLiveness
+
+let camera = try await FlitCamera.start()               // asks for the camera if need be
+camera.previewLayer.frame = preview.bounds
+preview.layer.addSublayer(camera.previewLayer)
+
+// `session` is the decision's challenge `session`, from your server
+try await Flit.liveness(session: session, key: "flit_pk_…", frames: camera) { prompt, context in
+    show(prompt)   // center, left, right, up, closer ("left" is the person's own left), then done
+}
+camera.stop()
+// Your server hears the verdict by webhook, or when it verifies the challenge.
+```
+
+With your app named in FLIT's attestation settings (the App Attest
+capability, your team id and bundle id), every step's frames are signed with
+the app's App Attest key, the same key `Flit.collect(key:attest:)` uses, and
+the result is `assurance: attested`. Without it, the result is `web`, the same
+as from a browser. `FlitLivenessError.refused(reason)` carries FLIT's reason,
+such as `reference_required`.
 
 ## What it sends
 
