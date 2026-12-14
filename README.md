@@ -10,7 +10,7 @@ In Xcode: File → Add Package Dependencies, and enter `https://github.com/Fraud
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Fraud-killer/flit-ios", from: "0.3.0"),
+    .package(url: "https://github.com/Fraud-killer/flit-ios", from: "0.4.0"),
 ],
 targets: [
     .target(name: "YourApp", dependencies: [.product(name: "Flit", package: "flit-ios")]),
@@ -88,6 +88,27 @@ the app's App Attest key, the same key `Flit.collect(key:attest:)` uses, and
 the result is `assurance: attested`. Without it, the result is `web`, the same
 as from a browser. `FlitLivenessError.refused(reason)` carries FLIT's reason,
 such as `reference_required`.
+
+## Finishing a step-up on a phone
+
+The merchant's computer shows a QR code for your hand-off link, with a
+one-time token after `#flit_handoff=`. Make the link a universal link and the
+app opens it:
+
+```swift
+guard let token = FlitHandoff.token(in: url) else { return }
+let opened = try await FlitHandoff.open(token: token)   // once only
+show(opened.display)                                    // what the customer approves
+if opened.method == "passkey" {
+    let reply = try await FlitHandoff.answer(token: token,
+        response: try await FlitPasskeys.assert(session: opened.session, anchor: window))
+    // reply.retry: ask again; reply.next: run Flit.liveness with reply.next!.session
+} else {
+    try await Flit.liveness(session: opened.session, key: "flit_pk_...", frames: camera) { prompt, _ in show(prompt) }
+}
+```
+
+`FlitHandoffError.refused("already_opened")` means the link was already used.
 
 ## What it sends
 
